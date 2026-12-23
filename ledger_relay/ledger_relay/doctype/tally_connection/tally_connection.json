@@ -1,0 +1,325 @@
+{
+ "actions": [],
+ "autoname": "field:company",
+ "creation": "2026-12-23 23:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "company",
+  "tally_company",
+  "column_break_1",
+  "enabled",
+  "sending",
+  "start_date",
+  "locked_until",
+  "send_openings",
+  "way_section",
+  "way",
+  "setup_html",
+  "column_break_2",
+  "tally_state",
+  "last_contact",
+  "platform",
+  "agent_version",
+  "types_section",
+  "sales_type",
+  "purchase_type",
+  "credit_note_type",
+  "debit_note_type",
+  "column_break_3",
+  "receipt_type",
+  "payment_type",
+  "contra_type",
+  "journal_type",
+  "hidden_section",
+  "user",
+  "api_key",
+  "api_secret",
+  "scanned_until",
+  "openings_done",
+  "ledgers_in_tally"
+ ],
+ "fields": [
+  {
+   "fieldname": "company",
+   "fieldtype": "Link",
+   "label": "Company",
+   "options": "Company",
+   "reqd": 1,
+   "unique": 1,
+   "set_only_once": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "tally_company",
+   "fieldtype": "Data",
+   "label": "Company in Tally",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Exactly as Tally shows it"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Connection is on",
+   "default": "1"
+  },
+  {
+   "fieldname": "sending",
+   "fieldtype": "Check",
+   "label": "Send vouchers",
+   "default": "0",
+   "in_list_view": 1,
+   "description": "Go through the ledger names first. Nothing goes to Tally while this is off."
+  },
+  {
+   "fieldname": "start_date",
+   "fieldtype": "Date",
+   "label": "Start with",
+   "reqd": 1,
+   "description": "The first day of a financial year. Earlier vouchers are not sent."
+  },
+  {
+   "fieldname": "locked_until",
+   "fieldtype": "Date",
+   "label": "Closed until",
+   "description": "Vouchers up to this day are held back, so that finished books stay as they are."
+  },
+  {
+   "fieldname": "send_openings",
+   "fieldtype": "Check",
+   "label": "Send opening balances",
+   "default": "0",
+   "description": "Only for a new, empty company in Tally. Applies to ledgers that Ledger Relay creates there."
+  },
+  {
+   "fieldname": "way_section",
+   "fieldtype": "Section Break",
+   "label": "How it gets there"
+  },
+  {
+   "fieldname": "way",
+   "fieldtype": "Select",
+   "label": "Way",
+   "options": "Agent\nFile",
+   "default": "Agent",
+   "reqd": 1,
+   "description": "Agent: a small program next to Tally does it by itself. File: you download a file and import it in Tally."
+  },
+  {
+   "fieldname": "setup_html",
+   "fieldtype": "HTML"
+  },
+  {
+   "fieldname": "column_break_2",
+   "fieldtype": "Column Break",
+   "depends_on": "eval:doc.way == 'Agent'"
+  },
+  {
+   "fieldname": "tally_state",
+   "fieldtype": "Small Text",
+   "label": "Tally",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "last_contact",
+   "fieldtype": "Datetime",
+   "label": "Last contact",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "platform",
+   "fieldtype": "Data",
+   "label": "Computer",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "agent_version",
+   "fieldtype": "Data",
+   "label": "Agent version",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "types_section",
+   "fieldtype": "Section Break",
+   "label": "Voucher types",
+   "collapsible": 1,
+   "description": "The names Tally uses. Change them if the company has its own voucher types."
+  },
+  {
+   "fieldname": "sales_type",
+   "fieldtype": "Data",
+   "label": "Sales",
+   "default": "Sales",
+   "reqd": 1
+  },
+  {
+   "fieldname": "purchase_type",
+   "fieldtype": "Data",
+   "label": "Purchase",
+   "default": "Purchase",
+   "reqd": 1
+  },
+  {
+   "fieldname": "credit_note_type",
+   "fieldtype": "Data",
+   "label": "Credit Note",
+   "default": "Credit Note",
+   "reqd": 1
+  },
+  {
+   "fieldname": "debit_note_type",
+   "fieldtype": "Data",
+   "label": "Debit Note",
+   "default": "Debit Note",
+   "reqd": 1
+  },
+  {
+   "fieldname": "column_break_3",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "receipt_type",
+   "fieldtype": "Data",
+   "label": "Receipt",
+   "default": "Receipt",
+   "reqd": 1
+  },
+  {
+   "fieldname": "payment_type",
+   "fieldtype": "Data",
+   "label": "Payment",
+   "default": "Payment",
+   "reqd": 1
+  },
+  {
+   "fieldname": "contra_type",
+   "fieldtype": "Data",
+   "label": "Contra",
+   "default": "Contra",
+   "reqd": 1
+  },
+  {
+   "fieldname": "journal_type",
+   "fieldtype": "Data",
+   "label": "Journal",
+   "default": "Journal",
+   "reqd": 1
+  },
+  {
+   "fieldname": "hidden_section",
+   "fieldtype": "Section Break",
+   "hidden": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "options": "User",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "ignore_user_permissions": 1
+  },
+  {
+   "fieldname": "api_key",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "unique": 1
+  },
+  {
+   "fieldname": "api_secret",
+   "fieldtype": "Password",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "scanned_until",
+   "fieldtype": "Datetime",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "openings_done",
+   "fieldtype": "Check",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "default": "0"
+  },
+  {
+   "fieldname": "ledgers_in_tally",
+   "fieldtype": "Long Text",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "report_hide": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [
+  {
+   "group": "Books",
+   "link_doctype": "Tally Ledger",
+   "link_fieldname": "connection"
+  },
+  {
+   "group": "Books",
+   "link_doctype": "Tally Voucher",
+   "link_fieldname": "connection"
+  },
+  {
+   "group": "Books",
+   "link_doctype": "Tally Check",
+   "link_fieldname": "connection"
+  }
+ ],
+ "modified": "2026-12-23 23:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Ledger Relay",
+ "name": "Tally Connection",
+ "naming_rule": "By fieldname",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "role": "System Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  },
+  {
+   "role": "Accounts Manager",
+   "read": 1,
+   "report": 1,
+   "export": 1,
+   "print": 1,
+   "email": 1,
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "delete": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 1
+}

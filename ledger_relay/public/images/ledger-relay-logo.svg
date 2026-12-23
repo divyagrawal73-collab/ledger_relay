@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Ledger Relay">
+  <rect width="512" height="512" rx="112" fill="#1d4d43"/>
+  <rect x="92" y="132" width="132" height="248" rx="18" fill="#fff"/>
+  <rect x="288" y="132" width="132" height="248" rx="18" fill="#a9dccb"/>
+  <path d="M120 180h76M120 222h76M120 332h76M316 180h76M316 222h76M316 332h76" stroke="#1d4d43" stroke-width="14" stroke-linecap="round"/>
+  <path d="M176 277h146M290 243l36 34-36 34" fill="none" stroke="#f0b429" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
