@@ -143,6 +143,14 @@ def tally_date(value):
 	return f"{day}-{MONTHS[month - 1]}-{year}"
 
 
+def plain_date(text):
+	"""Tally writes 20260401, or 1-Apr-26 where it formats the date for people."""
+	found = re.fullmatch(r"(\d{1,2})-([A-Za-z]{3})-(\d{2}|\d{4})", text)
+	if not found or found[2].title() not in MONTHS:
+		return text
+	return f"{found[3] if len(found[3]) == 4 else '20' + found[3]}{MONTHS.index(found[2].title()) + 1:02}{int(found[1]):02}"
+
+
 def read_xml(text):
 	"""Tally writes control characters and undeclared prefixes that XML does not allow."""
 	text = re.sub(r"&#(x[0-9a-fA-F]+|\d+);", keep_allowed, text)
@@ -240,13 +248,13 @@ class Tally:
 		number = next((e.text for e in answer.iter("LASTVCHID") if e.text), "") or ""
 		return number.strip() if number.strip() != "0" else ""
 
-	def read(self, kind, name, extra="", timeout=60):
+	def read(self, kind, name, extra="", definition="", timeout=60):
 		company = tag("SVCURRENTCOMPANY", self.company) if self.company else ""
 		answer = read_xml(
 			self.send(
 				f"<ENVELOPE><HEADER><VERSION>1</VERSION><TALLYREQUEST>Export</TALLYREQUEST><TYPE>{kind}</TYPE>"
 				f"<ID>{name}</ID></HEADER><BODY><DESC><STATICVARIABLES>{company}"
-				f"<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>{extra}</STATICVARIABLES></DESC></BODY></ENVELOPE>",
+				f"<SVEXPORTFORMAT>$$SysName:XML</SVEXPORTFORMAT>{extra}</STATICVARIABLES>{definition}</DESC></BODY></ENVELOPE>",
 				timeout,
 			)
 		)
@@ -276,14 +284,28 @@ class Tally:
 		return self.names("List of Ledgers", "LEDGER")
 
 	def vouchers(self, start, end):
-		"""The Day Book of these days, as simple lists."""
+		"""The vouchers of these days, as simple lists.
+
+		The filter is there because Tally can take the current period instead of the wanted one."""
+		first, last = start.replace("-", ""), end.replace("-", "")
 		period = (
 			f'<SVFROMDATE TYPE="Date">{tally_date(start)}</SVFROMDATE>'
 			f'<SVTODATE TYPE="Date">{tally_date(end)}</SVTODATE>'
 		)
+		fields = (
+			"Date,VoucherTypeName,VoucherNumber,Narration,MasterID,IsCancelled,IsOptional,AllLedgerEntries"
+		)
+		definition = (
+			'<TDL><TDLMESSAGE><COLLECTION NAME="LedgerRelayVouchers"><TYPE>Voucher</TYPE>'
+			f"<FETCH>{fields}</FETCH><FILTER>LedgerRelayDays</FILTER></COLLECTION>"
+			'<SYSTEM TYPE="Formulae" NAME="LedgerRelayDays">'
+			f'$Date &gt;= $$Date:"{first}" and $Date &lt;= $$Date:"{last}"</SYSTEM></TDLMESSAGE></TDL>'
+		)
 		found = []
-		for v in self.read("Data", "DayBook", period, timeout=300).iter("VOUCHER"):
-			day = words(v, "DATE")
+		for v in self.read("Collection", "LedgerRelayVouchers", period, definition, timeout=300).iter(
+			"VOUCHER"
+		):
+			day = plain_date(words(v, "DATE"))
 			if len(day) != 8 or not day.isdigit():
 				continue
 			date = f"{day[:4]}-{day[4:6]}-{day[6:]}"
@@ -331,6 +353,8 @@ class Agent:
 		self.names_read = 0.0
 		self.failures = 0
 		self.state = None
+		self.list_works = False  # whether Tally has listed a voucher that was just made
+		self.stopped = None  # why nothing more may be sent until somebody has looked
 
 	def get_instance(self):
 		"""Names this installation, so that the site can tell two agents with the same key apart."""
@@ -349,6 +373,8 @@ class Agent:
 
 	def look_at_tally(self):
 		"""Whether Tally is ready for work, and what to show about it on the site."""
+		if self.stopped:
+			return False, self.stopped
 		if not self.tally.company:
 			return False, "Connected. Asking Tally in a moment."
 		try:
@@ -432,6 +458,7 @@ class Agent:
 			else:
 				try:
 					result.update(status="done", master_id=self.do(step))
+					down = self.stopped
 				except TallyRefused as e:
 					result.update(status="failed", message=str(e))
 				except TallyDown as e:
@@ -463,7 +490,18 @@ class Agent:
 					return there["master_id"]
 			for name, xml in step["ledgers"].items():
 				self.make_ledger(name, xml)
-			return self.tally.load(step["xml"])
+			number = self.tally.load(step["xml"])
+			if not self.list_works:
+				try:
+					self.list_works = self.find({**step, "master_id": number}) is not None
+				except TallyRefused as e:
+					log.error("Tally does not list its vouchers: %s", e)
+				if not self.list_works:
+					self.stopped = (
+						"Tally took a voucher but does not list it, so a repetition could not be noticed. "
+						"Nothing more is sent. Please report this, with the version of TallyPrime."
+					)
+			return number
 		if step["do"] == "cancel":
 			return self.cancel(step)
 		raise TallyRefused("This agent is too old for that. Download the newest one.")

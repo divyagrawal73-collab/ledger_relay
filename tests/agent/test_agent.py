@@ -83,6 +83,26 @@ class AgentTest(unittest.TestCase):
 		self.agent.poll()
 		return self.agent.results
 
+	def test_stops_if_tally_does_not_list_what_it_took(self):
+		self.tally.hide_vouchers = True
+		first, second = self.work(create(1), create(2))
+		self.assertEqual((first["status"], second["status"]), ("done", "not tried"))
+		self.site.answers.append({"work": [create(2)]})
+		self.agent.poll()
+		self.agent.poll()
+		self.assertFalse(self.site.heard[-1]["ready"])
+		self.assertIn("does not list it", self.site.heard[-1]["state"])
+		self.assertEqual(len(self.tally.live()), 1)
+
+	def test_dates_as_people_write_them(self):
+		for text, date in (
+			("20260401", "20260401"),
+			("1-Apr-26", "20260401"),
+			("12-Dec-2026", "20261212"),
+			("", ""),
+		):
+			self.assertEqual(agent.plain_date(text), date)
+
 	def test_creates_ledgers_and_voucher(self):
 		(result,) = self.work(create())
 		self.assertEqual((result["status"], result["master_id"]), ("done", "101"))

@@ -36,6 +36,7 @@ class FakeTally:
 		self.break_after = 0  # act on this many messages, but close the line instead of answering
 		self.break_before = 0  # close the line without acting
 		self.imports = 0
+		self.hide_vouchers = False
 		self.lock = threading.Lock()
 		fake = self
 
@@ -125,8 +126,8 @@ class FakeTally:
 			return self.collection(
 				"".join(self.named("LEDGER", x["name"]) for x in books["ledgers"].values())
 			)
-		if request == "Export" and report == "DayBook":
-			return self.day_book(books, variables)
+		if request == "Export" and root.findtext("HEADER/TYPE") == "Collection":
+			return self.vouchers(books, variables, root.find("BODY/DESC/TDL/TDLMESSAGE"), report)
 		if request == "Import":
 			return self.load(books, report, root)
 		return "<RESPONSE>Unknown Request, cannot be processed</RESPONSE>"
@@ -243,7 +244,14 @@ class FakeTally:
 				return voucher["id"]
 		raise Refused("Voucher does not exist!")
 
-	def day_book(self, books, variables):
+	def vouchers(self, books, variables, definition, report):
+		collection = definition.find("COLLECTION")
+		assert collection.get("NAME") == report and collection.findtext("TYPE") == "Voucher"
+		assert "AllLedgerEntries" in collection.findtext("FETCH").split(",")
+		formula = definition.find("SYSTEM")
+		assert formula.get("NAME") == collection.findtext("FILTER")
+		limits = re.fullmatch(r'\$Date >= \$\$Date:"(\d{8})" and \$Date <= \$\$Date:"(\d{8})"', formula.text)
+
 		def day(name):
 			element = variables.find(name)
 			assert element.get("TYPE") == "Date", "Tally would silently take the current period"
@@ -251,6 +259,9 @@ class FakeTally:
 			return f"{y}{MONTHS.index(m) + 1:02d}{int(d):02d}"
 
 		start, end, content = day("SVFROMDATE"), day("SVTODATE"), ""
+		assert limits.groups() == (start, end)
+		if self.hide_vouchers:
+			return self.collection("")
 		for v in books["vouchers"].values():
 			if not start <= v["date"] <= end:
 				continue
@@ -260,10 +271,11 @@ class FakeTally:
 				for n, a, _b in v["lines"]
 			)  # fmt: skip
 			content += (
-				f'<TALLYMESSAGE xmlns:UDF="TallyUDF"><VOUCHER REMOTEID="x-{v["id"]}" VCHTYPE="{v["type"]}" ACTION="Create">'
-				f"<DATE>{v['date']}</DATE><NARRATION>{escape(v['narration'] or '')}</NARRATION>"
+				f'<VOUCHER REMOTEID="x-{v["id"]}" VCHTYPE="{v["type"]}" ACTION="Create">'
+				f'<DATE TYPE="Date">{v["date"]}</DATE>'
+				f"<NARRATION>{escape(v['narration'] or '')}</NARRATION>"
 				f"<VOUCHERTYPENAME>{v['type']}</VOUCHERTYPENAME><VOUCHERNUMBER>{escape(v['number'] or '')}</VOUCHERNUMBER>"
-				f"<ISCANCELLED>{'Yes' if v['cancelled'] else 'No'}</ISCANCELLED><MASTERID> {v['id']}</MASTERID>"
-				f'{entries}<UDF:ODD.LIST DESC="`Odd`"><UDF:ODD>&#4;</UDF:ODD></UDF:ODD.LIST></VOUCHER></TALLYMESSAGE>'
+				f"<ISCANCELLED>{'Yes' if v['cancelled'] else 'No'}</ISCANCELLED><MASTERID TYPE='Number'> {v['id']}</MASTERID>"
+				f'{entries}<UDF:ODD.LIST DESC="`Odd`"><UDF:ODD>&#4;</UDF:ODD></UDF:ODD.LIST></VOUCHER>'
 			)
-		return f"<ENVELOPE><HEADER><VERSION>1</VERSION><STATUS>1</STATUS></HEADER><BODY><IMPORTDATA><REQUESTDATA>{content}</REQUESTDATA></IMPORTDATA></BODY></ENVELOPE>"
+		return self.collection(content)

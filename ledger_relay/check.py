@@ -1,6 +1,6 @@
 """Compares the vouchers in Tally with the ones Ledger Relay has put there.
 
-The agent reads the Day Book of Tally in slices of a few days and sends what it found.
+The agent reads the vouchers in Tally in slices of a few days and sends what it found.
 Each slice is compared at once, so nothing of Tally is kept in ERPNext except differences."""
 
 import json
