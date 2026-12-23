@@ -127,13 +127,7 @@ def look_now(connection: str) -> None:
 	doc = get_own(connection)
 	if not doc.sending:
 		frappe.throw(_('Tick "Send vouchers" and save first'))
-	frappe.enqueue(
-		"ledger_relay.sync.scan",
-		connection=doc.name,
-		queue="long",
-		job_id=f"ledger-relay-{doc.name}",
-		deduplicate=True,
-	)
+	sync.scan_later(doc.name)
 
 
 @frappe.whitelist()

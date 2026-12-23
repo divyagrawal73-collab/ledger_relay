@@ -3,6 +3,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import getdate
 
+from ledger_relay import sync
 from ledger_relay.install import create_agent_user
 
 TYPES = ("sales", "purchase", "credit_note", "debit_note", "receipt", "payment", "contra", "journal")
@@ -33,13 +34,7 @@ class TallyConnection(Document):
 
 	def on_update(self) -> None:
 		if self.has_value_changed("sending") and self.sending and self.enabled:
-			frappe.enqueue(
-				"ledger_relay.sync.scan",
-				connection=self.name,
-				queue="long",
-				timeout=3600,
-				enqueue_after_commit=True,
-			)
+			sync.scan_later(self.name)
 
 	def set_new_key(self) -> tuple[str, str]:
 		"""Replace the key. An agent that still has the old one is shut out."""

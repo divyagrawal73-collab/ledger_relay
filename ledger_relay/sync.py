@@ -29,11 +29,20 @@ LEASE = 5  # minutes an agent has before somebody else may take its work
 
 def scan_all() -> None:
 	for name in frappe.get_all("Tally Connection", filters={"enabled": 1, "sending": 1}, pluck="name"):
-		try:
-			scan(name)
-		except Exception:
-			frappe.db.rollback()
-			frappe.log_error(f"Ledger Relay could not look through the books of {name}")
+		scan_later(name)
+
+
+def scan_later(connection: str) -> None:
+	"""One at a time for each connection. The first one may take long in a company with many years."""
+	frappe.enqueue(
+		"ledger_relay.sync.scan",
+		connection=connection,
+		queue="long",
+		timeout=3 * 60 * 60,
+		job_id=f"ledger-relay-{connection}",
+		deduplicate=True,
+		enqueue_after_commit=True,
+	)
 
 
 def scan(connection: str, everything: bool = False) -> int:
