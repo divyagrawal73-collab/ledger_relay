@@ -30,6 +30,6 @@ If step 5 did not work, *Ada & Sons (Pune)* has 652.50 Dr instead. That is worth
 
 ## Tell us
 
-[Open an issue](https://github.com/divyagrawal73-collab/ledger_relay/issues/new) with the version of TallyPrime and what happened at steps 3 to 6. If something failed, the message from Tally helps most; it is also in `tally.imp` in the folder of TallyPrime. "All fine" is just as useful.
+[Open an issue](https://github.com/divyagrawal73-collab/ledger_relay/issues/new) with the version of TallyPrime and what happened at steps 3 to 6. If something failed, the message from Tally helps most. Newer versions list it under *Import > Exceptions*, older ones write it to `tally.imp` in the folder of TallyPrime. "All fine" is just as useful.
 
 Afterwards, delete the company in Tally.
