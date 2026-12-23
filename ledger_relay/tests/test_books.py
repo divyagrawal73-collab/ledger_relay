@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
-from frappe.utils import add_days, flt, getdate
+from frappe.utils import add_days, flt, getdate, now_datetime
 
 from ledger_relay import check, sync, vouchers
 from ledger_relay.api import agent as api
@@ -373,8 +373,8 @@ class BooksTest(FrappeTestCase):
 		doc = self.invoice(rate=100)
 		self.sync()
 		frappe.db.sql(
-			"update `tabGL Entry` set debit = debit * 2, credit = credit * 2, modified = now(6) where voucher_no = %s",
-			doc.name,
+			"update `tabGL Entry` set debit = debit * 2, credit = credit * 2, modified = %s where voucher_no = %s",
+			(now_datetime(), doc.name),
 		)
 		self.sync()
 		self.assertEqual([v["lines"][0][1] for v in self.tally.live()], [200.0])
@@ -391,6 +391,30 @@ class BooksTest(FrappeTestCase):
 		self.sync()
 		self.assertEqual(self.record(doc).status, "Cancelled")
 		self.assertEqual(self.tally.live(), [])
+
+	def test_one_broken_document_does_not_stop_the_others(self):
+		bad, good = self.invoice(), self.invoice()
+		build = sync.build
+
+		def broken(con, ledgers, doctype, name):
+			if name == bad.name:
+				raise ValueError("<b>No such thing</b>")
+			return build(con, ledgers, doctype, name)
+
+		with patch.object(sync, "build", broken):
+			self.sync()
+		self.assertEqual(self.record(good).status, "In Tally")
+		self.assertEqual(self.record(bad).status, "Failed")
+		self.assertIn("No such thing", self.record(bad).message)
+		self.assertEqual(sync.send_again([self.record(bad).name]), 1)
+		self.sync()
+		self.assertEqual(self.record(bad).status, "In Tally")
+
+	def test_entries_without_their_document(self):
+		doc = self.invoice()
+		frappe.db.set_value("GL Entry", {"voucher_no": doc.name}, "voucher_no", "GONE-1")
+		self.sync()
+		self.assertEqual(self.record(frappe._dict(name="GONE-1")).status, "In Tally")
 
 	def test_words_and_numbers_people_look_for(self):
 		journal = json.loads(self.scanned(self.journal((self.rent, 40), (self.cash, -40))).content)
@@ -641,10 +665,12 @@ class BooksTest(FrappeTestCase):
 
 	def test_ordinary_users_are_kept_out(self):
 		user = ensure("User", "lr-nobody@example.com", email="lr-nobody@example.com", first_name="Nobody", send_welcome_email=0)  # fmt: skip
-		with self.set_user(user):
+		# Frappe 15 does not look at roles while testing.
+		with self.set_user(user), patch.dict(frappe.local.flags, {"in_test": False}):
 			for call in (page.make_package, page.get_status, page.prepare_ledgers, page.look_now, page.make_file, page.get_ledger_choices):  # fmt: skip
 				self.assertRaises(frappe.PermissionError, call, self.con.name)
 			self.assertRaises(frappe.PermissionError, sync.send_again, [])
+			self.assertRaises(frappe.PermissionError, sync.mark_gone, [])
 
 	def test_package(self):
 		old = self.con.get_password("api_secret")

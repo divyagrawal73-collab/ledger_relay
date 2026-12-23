@@ -13,7 +13,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import add_to_date, cint, getdate, now_datetime
+from frappe.utils import add_to_date, cint, getdate, now_datetime, strip_html
 
 from ledger_relay import tally_xml
 from ledger_relay.ledgers import Ledgers, openings
@@ -63,7 +63,7 @@ def scan(connection: str, everything: bool = False) -> int:
 		}
 	ledgers = Ledgers(con.name, con.company)
 	for number, (doctype, name) in enumerate(sorted(documents), 1):
-		refresh(con, ledgers, doctype, name)
+		try_refresh(con, ledgers, doctype, name)
 		if number % 200 == 0 and not frappe.flags.in_test:
 			# A long first run must not be lost, and each record stands alone.
 			frappe.db.commit()  # nosemgrep
@@ -71,7 +71,35 @@ def scan(connection: str, everything: bool = False) -> int:
 	return len(documents)
 
 
-def refresh(con, ledgers: Ledgers, doctype: str, name: str) -> None:
+def try_refresh(con, ledgers: Ledgers, doctype: str, name: str, force: bool = False) -> None:
+	"""One broken document must not keep all the others from Tally."""
+	frappe.db.savepoint("ledger_relay")
+	try:
+		refresh(con, ledgers, doctype, name, force)
+	except Exception as e:
+		frappe.db.rollback(save_point="ledger_relay")
+		ledgers.read()  # it may hold ledgers that were just taken back
+		frappe.log_error(f"Ledger Relay could not read {doctype} {name}"[:140])
+		note_problem(con, doctype, name, str(e))
+
+
+def note_problem(con, doctype: str, name: str, problem: str) -> None:
+	key = {"connection": con.name, "reference_doctype": doctype, "reference_name": name}
+	values = {"status": "Failed", "message": _("Could not be read: {0}").format(strip_html(problem))[:500]}
+	record = frappe.db.get_value("Tally Voucher", key, ["name", "status"], as_dict=True)
+	if not record:
+		add_record({**key, **values})
+	elif record.status != "Sending":
+		frappe.db.set_value("Tally Voucher", record.name, values, update_modified=False)
+
+
+def add_record(values: dict) -> None:
+	doc = frappe.get_doc({"doctype": "Tally Voucher", **values})
+	doc.flags.ignore_links = True  # entries can outlive their document
+	doc.insert(ignore_permissions=True)
+
+
+def refresh(con, ledgers: Ledgers, doctype: str, name: str, force: bool = False) -> None:
 	"""Bring the record of one document up to date."""
 	voucher = build(con, ledgers, doctype, name)
 	wanted = fingerprint(voucher)
@@ -93,7 +121,7 @@ def refresh(con, ledgers: Ledgers, doctype: str, name: str) -> None:
 			"currency": frappe.get_cached_value("Company", con.company, "default_currency"),
 			"content": json.dumps(voucher),
 		}
-	if record and record.wanted == wanted and record.status != "Held":
+	if record and record.wanted == wanted and record.status != "Held" and not force:
 		return
 	old = record or frappe._dict(present="", sent_date=None, open_attempt=0, status="")
 	if old.status != "Sending":  # the agent has it now; what is left to do shows when it answers
@@ -101,15 +129,7 @@ def refresh(con, ledgers: Ledgers, doctype: str, name: str) -> None:
 	if record:
 		frappe.db.set_value("Tally Voucher", record.name, values, update_modified=False)
 	else:
-		frappe.get_doc(
-			{
-				"doctype": "Tally Voucher",
-				"connection": con.name,
-				"reference_doctype": doctype,
-				"reference_name": name,
-				**values,
-			}
-		).insert(ignore_permissions=True)
+		add_record({"connection": con.name, "reference_doctype": doctype, "reference_name": name, **values})
 
 
 def next_status(con, record: dict, wanted: str, voucher: dict | None) -> dict:
@@ -263,12 +283,9 @@ def send_again(names: list | str) -> int:
 		if doc.status != "Failed":
 			continue
 		con = frappe.get_doc("Tally Connection", doc.connection)
-		voucher = build(con, Ledgers(con.name, con.company), doc.reference_doctype, doc.reference_name)
-		wanted = fingerprint(voucher)
-		values = {"wanted": wanted, **next_status(con, doc, wanted, voucher)}
-		if voucher:
-			values |= {"content": json.dumps(voucher), "voucher_type": voucher["type"]}
-		doc.db_set(values, update_modified=False)
+		try_refresh(
+			con, Ledgers(con.name, con.company), doc.reference_doctype, doc.reference_name, force=True
+		)
 		count += 1
 	return count
 

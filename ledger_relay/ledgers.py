@@ -95,11 +95,14 @@ class Ledgers:
 	def __init__(self, connection: str, company: str):
 		self.connection = connection
 		self.company = company
+		self.read()
+
+	def read(self) -> None:
 		self.known = {
 			(row.source_type, row.source_name): row
 			for row in frappe.get_all(
 				"Tally Ledger",
-				filters={"connection": connection},
+				filters={"connection": self.connection},
 				fields=["name", "source_type", "source_name", "ledger_name", "ledger_group"],
 			)
 		}
@@ -132,6 +135,7 @@ class Ledgers:
 				"ledger_group": group,
 			}
 		)
+		doc.flags.ignore_links = True  # entries can outlive a customer
 		doc.insert(ignore_permissions=True)
 		self.taken.add(name.casefold())
 		return frappe._dict(
