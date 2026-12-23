@@ -2,7 +2,7 @@
 
 Send the books of ERPNext to TallyPrime, without typing anything twice.
 
-> **Early version.** It is tested with real ERPNext documents against a stand-in for Tally, built from Tally's published XML examples. It has **not** been used with a real TallyPrime yet. Try it with a copy of your company first, and please [tell us](docs/support.md) how it went.
+> **Early version.** It is tested with real ERPNext documents against a stand-in for Tally, built from Tally's published XML examples. It has **not** been used with a real TallyPrime yet. **Do you have TallyPrime? [This test](docs/tally-test/README.md) takes ten minutes and needs no ERPNext.** Try it with a copy of your company first, and please [tell us](docs/support.md) how it went.
 
 - **The same balances.** Vouchers are made from the ledger entries of ERPNext, so rounding, taxes, returns and stock entries arrive as they were booked.
 - **Changes follow.** If a document is cancelled or booked again in ERPNext, its voucher in Tally is cancelled and replaced.
