@@ -191,24 +191,13 @@ def tell(doc) -> None:
 	"""Notify about a daily comparison, but only of what the one before did not show yet."""
 	if not doc.automatic:
 		return
-	before = frappe.get_all(
-		"Tally Check",
-		filters={
-			"connection": doc.connection,
-			"automatic": 1,
-			"status": ["!=", "Waiting"],
-			"name": ["!=", doc.name],
-		},
-		pluck="name",
-		order_by="creation desc",
-		limit=1,
-	)
-	before = frappe.get_doc("Tally Check", before[0]) if before else None
 	if doc.status == "Failed":
+		before = last_daily(doc, ["Finished", "Failed"])
 		if before and before.status == "Failed":
 			return
 		subject = _("The comparison with Tally failed for {0}").format(doc.connection)
 	else:
+		before = last_daily(doc, ["Finished"])  # one that failed did not see everything
 		new = len(in_tally(doc) - (in_tally(before) if before else set()))
 		if not new:
 			return
@@ -230,6 +219,22 @@ def tell(doc) -> None:
 				"from_user": frappe.session.user,
 			},
 		)
+
+
+def last_daily(doc, states: list[str]):
+	names = frappe.get_all(
+		"Tally Check",
+		filters={
+			"connection": doc.connection,
+			"automatic": 1,
+			"status": ["in", states],
+			"name": ["!=", doc.name],
+		},
+		pluck="name",
+		order_by="creation desc",
+		limit=1,
+	)
+	return frappe.get_doc("Tally Check", names[0]) if names else None
 
 
 def in_tally(doc) -> set[tuple]:

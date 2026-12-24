@@ -625,6 +625,9 @@ class BooksTest(FrappeTestCase):
 		self.assertNotIn(self.con.user, users)
 
 		self.assertEqual(self.daily()[1], [])  # the same difference is not news
+		check.start_daily()
+		check.take_slice(self.con.name, check.next_slice(self.con.name) | {"error": "Tally said no"})
+		self.assertEqual(self.daily()[1], [])  # nor after one that failed
 		vouchers[docs[1].name]["cancelled"] = True
 		doc, told = self.daily()
 		self.assertEqual((doc.different, len(told)), (2, 1))
