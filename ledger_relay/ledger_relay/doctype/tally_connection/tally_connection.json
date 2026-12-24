@@ -1,7 +1,7 @@
 {
  "actions": [],
  "autoname": "field:company",
- "creation": "2026-12-23 23:30:00.000000",
+ "creation": "2026-12-24 20:45:00.000000",
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
@@ -15,6 +15,7 @@
   "send_openings",
   "way_section",
   "way",
+  "compare_daily",
   "setup_html",
   "column_break_2",
   "tally_state",
@@ -109,6 +110,14 @@
    "default": "Agent",
    "reqd": 1,
    "description": "Agent: a small program next to Tally does it by itself. File: you download a file and import it in Tally."
+  },
+  {
+   "fieldname": "compare_daily",
+   "fieldtype": "Check",
+   "label": "Compare every day",
+   "default": "0",
+   "depends_on": "eval:doc.way == 'Agent'",
+   "description": "Reads the vouchers of the last 31 days back from Tally and tells the accounts managers when something new differs."
   },
   {
    "fieldname": "setup_html",
@@ -285,7 +294,7 @@
    "link_fieldname": "connection"
   }
  ],
- "modified": "2026-12-23 23:30:00.000000",
+ "modified": "2026-12-24 20:45:00.000000",
  "modified_by": "Administrator",
  "module": "Ledger Relay",
  "name": "Tally Connection",

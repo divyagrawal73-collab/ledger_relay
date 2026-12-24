@@ -1,6 +1,6 @@
 {
  "actions": [],
- "creation": "2026-12-23 23:30:00.000000",
+ "creation": "2026-12-24 20:45:00.000000",
  "doctype": "DocType",
  "editable_grid": 1,
  "engine": "InnoDB",
@@ -66,7 +66,7 @@
  "index_web_pages_for_search": 0,
  "istable": 1,
  "links": [],
- "modified": "2026-12-23 23:30:00.000000",
+ "modified": "2026-12-24 20:45:00.000000",
  "modified_by": "Administrator",
  "module": "Ledger Relay",
  "name": "Tally Check Row",

@@ -15,6 +15,7 @@
 4. Tick **Send vouchers** and save. New and changed vouchers go to Tally every few minutes while the agent and Tally are running. *Look for changes now* does not wait.
    With files, press *Download for Tally*, then import first the ledgers, then the vouchers. Import each file once.
 5. Press **Compare with Tally** to see that both sides agree.
+6. If you like, tick **Compare every day**. Each day Ledger Relay then compares the last 31 days, up to yesterday, as soon as the agent and Tally are running. Accounts managers get a notification in ERPNext when something new differs, for example because somebody changed or deleted a voucher in Tally. For older months, use *Compare with Tally*.
 
 The agent has to be running, and it does not start with the computer by itself. What was entered in the meantime is sent when it is back.
 

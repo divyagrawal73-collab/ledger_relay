@@ -7,7 +7,7 @@ Send the books of ERPNext to TallyPrime, without typing anything twice.
 - **The same balances.** Vouchers are made from the ledger entries of ERPNext, so rounding, taxes, returns and stock entries arrive as they were booked.
 - **Changes follow.** If a document is cancelled or booked again in ERPNext, its voucher in Tally is cancelled and replaced.
 - **Never twice.** Each voucher carries a mark. If the connection breaks in the middle, Ledger Relay looks for that mark in Tally before it sends anything again.
-- **You can check it.** *Compare with Tally* reads the vouchers of a period back and lists what is missing, changed or only in Tally.
+- **You can check it.** *Compare with Tally* reads the vouchers of a period back and lists what is missing, changed or only in Tally. It can do that every day by itself and notify you when something new differs.
 - **Closed books stay closed.** Nothing changes in Tally up to the day you set.
 - **Your ledgers.** Map each account, customer and supplier to an existing ledger, or let Ledger Relay create it.
 

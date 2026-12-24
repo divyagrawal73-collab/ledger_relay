@@ -25,4 +25,7 @@ auth_hooks = ["ledger_relay.api.agent.guard"]
 # These lists follow the books. They must not stop anybody from deleting a document.
 ignore_links_on_delete = ["Tally Voucher", "Tally Ledger", "Tally Check"]
 
-scheduler_events = {"cron": {"*/5 * * * *": ["ledger_relay.sync.scan_all"]}}
+scheduler_events = {
+	"cron": {"*/5 * * * *": ["ledger_relay.sync.scan_all"]},
+	"daily": ["ledger_relay.check.start_daily"],
+}

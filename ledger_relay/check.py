@@ -8,11 +8,35 @@ import re
 
 import frappe
 from frappe import _
+from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.utils import add_days, flt, getdate
+from frappe.utils.user import get_users_with_role
 
 SLICE = 7  # days
 MAX_ROWS = 2000
+DAILY = 31  # days a daily comparison looks back, and days it is kept
 MARK = re.compile(r"\[ERPNext (.+?) ([0-9a-f]{8})\]\s*$")
+
+
+def start_daily() -> None:
+	"""Ask for a comparison of the last days. The agent does it when Tally is open the next time."""
+	for con in frappe.get_all(
+		"Tally Connection",
+		filters={"enabled": 1, "sending": 1, "compare_daily": 1, "way": "Agent"},
+		fields=["name", "start_date"],
+	):
+		ours = {"connection": con.name, "automatic": 1}
+		for name in frappe.get_all(
+			"Tally Check", filters={**ours, "creation": ["<", add_days(getdate(), -DAILY)]}, pluck="name"
+		):
+			frappe.delete_doc("Tally Check", name, ignore_permissions=True)
+		until = add_days(getdate(), -1)
+		since = max(getdate(add_days(until, 1 - DAILY)), getdate(con.start_date))
+		if since > getdate(until) or frappe.db.exists("Tally Check", {**ours, "status": "Waiting"}):
+			continue  # nothing yet, or the computer with Tally was off since the last one
+		frappe.get_doc({"doctype": "Tally Check", **ours, "from_date": since, "to_date": until}).insert(
+			ignore_permissions=True
+		)
 
 
 def next_slice(connection: str) -> dict | None:
@@ -38,6 +62,7 @@ def take_slice(connection: str, answer: dict) -> None:
 	if answer.get("error"):
 		doc.update({"status": "Failed", "message": str(answer["error"])[:500]})
 		doc.save(ignore_permissions=True)
+		tell(doc)
 		return
 	compare(doc, expected["from"], expected["to"], answer.get("vouchers") or [])
 	doc.done_until = expected["to"]
@@ -45,6 +70,8 @@ def take_slice(connection: str, answer: dict) -> None:
 		finish(doc)
 	doc.different = len(doc.rows)
 	doc.save(ignore_permissions=True)
+	if doc.status == "Finished":
+		tell(doc)
 
 
 def compare(doc, start: str, end: str, found: list[dict]) -> None:
@@ -158,3 +185,57 @@ def finish(doc) -> None:
 	doc.message = (
 		_("Only the first {0} differences are shown").format(MAX_ROWS) if len(doc.rows) >= MAX_ROWS else ""
 	)
+
+
+def tell(doc) -> None:
+	"""Notify about a daily comparison, but only of what the one before did not show yet."""
+	if not doc.automatic:
+		return
+	before = frappe.get_all(
+		"Tally Check",
+		filters={
+			"connection": doc.connection,
+			"automatic": 1,
+			"status": ["!=", "Waiting"],
+			"name": ["!=", doc.name],
+		},
+		pluck="name",
+		order_by="creation desc",
+		limit=1,
+	)
+	before = frappe.get_doc("Tally Check", before[0]) if before else None
+	if doc.status == "Failed":
+		if before and before.status == "Failed":
+			return
+		subject = _("The comparison with Tally failed for {0}").format(doc.connection)
+	else:
+		new = len(in_tally(doc) - (in_tally(before) if before else set()))
+		if not new:
+			return
+		subject = _("New differences between ERPNext and Tally for {0}: {1}").format(doc.connection, new)
+	con = frappe.get_doc("Tally Connection", doc.connection)
+	users = [
+		user
+		for user in get_users_with_role("Accounts Manager")
+		if frappe.has_permission("Tally Connection", "read", doc=con, user=user)
+	]
+	if users:
+		enqueue_create_notification(
+			users,
+			{
+				"type": "Alert",
+				"document_type": doc.doctype,
+				"document_name": doc.name,
+				"subject": frappe.utils.escape_html(subject),
+				"from_user": frappe.session.user,
+			},
+		)
+
+
+def in_tally(doc) -> set[tuple]:
+	"""What somebody has to look at. A voucher that waits to be sent settles itself, or shows as failed."""
+	return {
+		(row.kind, str(row.date), row.reference_name or "", row.tally_number or "", row.note)
+		for row in doc.rows
+		if row.kind != "Not sent yet"
+	}

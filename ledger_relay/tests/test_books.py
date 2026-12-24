@@ -597,6 +597,72 @@ class BooksTest(FrappeTestCase):
 				result = self.tally.answer(z.read(name).decode())
 				self.assertIn("<ERRORS>0</ERRORS>", result, result)
 
+	def daily(self, rounds=12):
+		"""One daily comparison, and what the accounts managers were told about it."""
+		told = []
+		check.start_daily()
+		with patch.object(check, "enqueue_create_notification", lambda users, log: told.append((users, log))):
+			self.run_agent(rounds)
+		(doc,) = frappe.get_all("Tally Check", filters={"connection": self.con.name}, fields=["*"], order_by="creation desc", limit=1)  # fmt: skip
+		return doc, told
+
+	def test_daily_comparison(self):
+		self.con.update({"compare_daily": 1}).save()
+		yesterday = add_days(getdate(), -1)
+		docs = [self.invoice(posting_date=yesterday, due_date=yesterday, rate=100 + i) for i in range(2)]
+		self.sync()
+		doc, told = self.daily()
+		self.assertEqual((doc.status, doc.equal, doc.different, doc.automatic), ("Finished", 2, 0, 1))
+		self.assertEqual((doc.from_date, doc.to_date), (max(self.start, add_days(yesterday, -30)), yesterday))
+		self.assertEqual(told, [])
+
+		vouchers = {v["number"]: v for v in self.tally.live()}
+		vouchers[docs[0].name]["cancelled"] = True
+		doc, told = self.daily()
+		self.assertEqual(doc.different, 1)
+		((users, log),) = told
+		self.assertEqual(log["document_name"], doc.name)
+		self.assertNotIn(self.con.user, users)
+
+		self.assertEqual(self.daily()[1], [])  # the same difference is not news
+		vouchers[docs[1].name]["cancelled"] = True
+		doc, told = self.daily()
+		self.assertEqual((doc.different, len(told)), (2, 1))
+
+	def test_daily_comparison_reaches_the_accounts_manager(self):
+		ensure("User", "ledger-relay-boss@example.com", email="ledger-relay-boss@example.com", first_name="Boss", send_welcome_email=0)  # fmt: skip
+		frappe.get_doc("User", "ledger-relay-boss@example.com").add_roles("Accounts Manager")
+		self.con.update({"compare_daily": 1}).save()
+		yesterday = add_days(getdate(), -1)
+		doc = self.invoice(posting_date=yesterday, due_date=yesterday)
+		self.sync()
+		next(v for v in self.tally.live() if v["number"] == doc.name)["cancelled"] = True
+		check.start_daily()
+		self.run_agent(12)
+		name = frappe.db.get_value("Tally Check", {"connection": self.con.name})
+		log = {"for_user": "ledger-relay-boss@example.com", "document_name": name}
+		self.assertEqual(frappe.db.count("Notification Log", log), 1)
+
+	def test_daily_comparisons_do_not_pile_up(self):
+		check.start_daily()
+		self.assertEqual(frappe.db.count("Tally Check", {"connection": self.con.name}), 0)  # not switched on
+		self.con.update({"compare_daily": 1}).save()
+		check.start_daily()
+		check.start_daily()
+		(name,) = frappe.get_all("Tally Check", filters={"connection": self.con.name}, pluck="name")
+		frappe.db.set_value("Tally Check", name, "creation", add_days(now_datetime(), -40))
+		check.start_daily()
+		(new,) = frappe.get_all("Tally Check", filters={"connection": self.con.name}, pluck="name")
+		self.assertNotEqual(name, new)
+
+	def test_daily_comparison_fails(self):
+		self.con.update({"compare_daily": 1}).save()
+		for expected in (1, 0):  # told once, not every day
+			check.start_daily()
+			with patch.object(check, "enqueue_create_notification") as tell:
+				check.take_slice(self.con.name, check.next_slice(self.con.name) | {"error": "Tally said no"})
+			self.assertEqual(tell.call_count, expected)
+
 	def test_files(self):
 		self.con.way = "File"
 		self.con.save()
